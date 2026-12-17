@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulador de Carreira Aleto</title>
+<meta name="claude:search" content="Simulador não oficial da carreira dos servidores efetivos da Assembleia Legislativa do Tocantins. Calcula contracheque, cargo comissionado CEA e projeções de progressão e promoção pela lei atual e pelo projeto 306/2026.">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#14181f;--mut:#5d6675;--line:#dfe3ea;--acc:#1f5fbf;--s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a;--warn:#fff4d6}
+@media (prefers-color-scheme:dark){:root{--bg:#0d0f13;--card:#171a20;--ink:#eceef2;--mut:#9aa3b2;--line:#2a2f39;--acc:#6ea8ff;--s1:#3987e5;--s2:#d95926;--s3:#199e70;--warn:#33290f}}
+:root[data-theme=dark]{--bg:#0d0f13;--card:#171a20;--ink:#eceef2;--mut:#9aa3b2;--line:#2a2f39;--acc:#6ea8ff;--s1:#3987e5;--s2:#d95926;--s3:#199e70;--warn:#33290f}
+:root[data-theme=light]{--bg:#f6f7f9;--card:#fff;--ink:#14181f;--mut:#5d6675;--line:#dfe3ea;--acc:#1f5fbf;--s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a;--warn:#fff4d6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:16px}h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:0 0 10px}
+.mut{color:var(--mut);font-size:13px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0;min-width:0}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:8px 14px;cursor:pointer}
+button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:var(--card)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}label{display:block;font-size:13px;color:var(--mut)}
+input,select{width:100%;font:inherit;padding:7px;margin-top:3px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+input[type=checkbox]{width:auto;margin:0 6px 0 0}label.ck{color:var(--ink);align-self:end;padding:8px 0}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+td:first-child,th:first-child{text-align:left;white-space:normal}th{font-size:12px;color:var(--mut)}.scroll{overflow-x:auto}
+.big{font-size:28px;font-weight:700}.warn{background:var(--warn);border-radius:10px;padding:10px;font-size:13px}
+.legend span{display:inline-flex;align-items:center;gap:5px;margin-right:14px;font-size:13px}.legend i{width:14px;height:3px;display:inline-block}
+svg{width:100%;height:auto;display:block}svg text{fill:var(--mut);font-size:11px}td.me{background:var(--acc);color:var(--card);font-weight:700}a{color:var(--acc)}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Simulador de Carreira Aleto</h1>
+<div class="mut">Servidores efetivos · ferramenta <b>não oficial</b>. Os valores são estimativas; confira com o RH e com o seu contracheque.</div>
+<nav role="tablist">
+<button data-t="cc">Contracheque</button><button data-t="pj">Projeções</button><button data-t="tb">Tabelas</button><button data-t="rg">Regras</button>
+</nav>
+
+<section class="card" id="perfil">
+<h2>Seus dados</h2>
+<div class="grid">
+<label>Cargo<select id="cargo"><option value="AL">Analista Legislativo</option><option value="TL">Técnico Legislativo</option><option value="P2">Policial Legislativo II</option><option value="P1">Policial Legislativo I</option><option value="AG">Agente Legislativo</option><option value="PR">Procurador Jurídico</option></select></label>
+<label><span id="lpad">Classe e padrão atual</span><select id="padrao"></select></label>
+<label>Data de posse<input type="date" id="posse" value="2026-08-01"></label>
+<label>Regras e valores<select id="regra"><option value="lei">Lei atual</option><option value="pl">Projeto 306/2026 (ainda não é lei)</option></select></label>
+<label class="ck"><input type="checkbox" id="db">Aplicar data-base 2027</label>
+<label>Data-base 2027 (%)<input type="number" id="dbp" value="5" min="0" step="0.01"></label>
+<label class="ck"><input type="checkbox" id="cov">Aplicar data-base Covid</label>
+<label>Data-base Covid (%)<input type="number" id="covp" value="10" min="0" step="0.01"></label>
+<label>Data-base Covid a partir de (suposição)<input type="date" id="covd" value="2027-05-01"></label>
+</div>
+<div class="mut" id="ajNota"></div>
+</section>
+
+<div data-p="cc">
+<section class="card">
+<h2>Cargo comissionado</h2>
+<div class="grid">
+<label>Tem cargo comissionado?<select id="temcea"><option value="nao">Não</option><option value="sim">Sim</option></select></label>
+</div>
+<div id="ceaCampos" hidden>
+<div class="grid">
+<label>Qual o símbolo?<select id="cea"><option value="">Escolha</option><option value="1">CEA-1</option><option value="1A">CEA-1A</option><option value="2">CEA-2</option><option value="3">CEA-3</option><option value="4">CEA-4</option><option value="5">CEA-5</option></select></label>
+<label id="lmodo">Forma de remuneração<select id="modo"><option value="opt">Vencimento efetivo + 70% do CEA</option><option value="full">Remuneração integral do CEA</option></select></label>
+<label class="ck" id="lprodc"><input type="checkbox" id="prodc">Recebo produtividade do CEA (10%, projeto)</label>
+</div>
+<div class="mut" id="ceaNota"></div>
+</div>
+<div class="grid">
+<label class="ck"><input type="checkbox" id="prod">Recebo produtividade II</label>
+<label>Adicional de produtividade II (%)<input type="number" id="prodp" value="10" min="0" step="1"></label>
+</div>
+</section>
+<section class="card">
+<h2>Proventos e descontos</h2>
+<div class="grid">
+<label>Auxílio-alimentação<select id="aux"><option value="2100">R$ 2.100,00</option><option value="2400">R$ 2.400,00</option></select></label>
+<label>Recebe insalubridade?<select id="insal"><option value="0">Não</option><option value="10">Sim, 10%</option><option value="20">Sim, 20%</option><option value="40">Sim, 40%</option></select></label>
+<label>Dependentes no IR<input type="number" id="dep" value="0" min="0" step="1"></label>
+<label>Plansaúde: mensalidade<select id="plano"><option value="0">Não tenho</option><option value="4">Solteiro (4%)</option><option value="6">Casado (6%)</option></select></label>
+<label>Plansaúde: dependente indireto (R$)<input type="number" id="pd" value="0" min="0" step="0.01"></label>
+<label>Plansaúde: coparticipação (R$)<input type="number" id="pc" value="0" min="0" step="0.01"></label>
+<label>Consignados (R$)<input type="number" id="cons" value="0" min="0" step="0.01"></label>
+<label>Outros descontos (R$)<input type="number" id="outros" value="0" min="0" step="0.01"></label>
+<label class="ck"><input type="checkbox" id="sind">Descontar Sindilegis (0,5%)</label>
+<label class="ck"><input type="checkbox" id="asl">Descontar Asleto (0,75%)</label>
+<label>Previdência<select id="prevtipo"><option value="vet">Servidor veterano: sem limite do INSS</option><option value="novo">Limitada ao teto do INSS (R$ 8.475,55)</option></select></label>
+<label>Teto remuneratório (R$)<input type="number" id="teto" value="41845.49" step="0.01"></label>
+</div>
+</section>
+<section class="card">
+<h2>Contracheque simulado</h2>
+<div class="mut">Líquido mensal estimado</div><div class="big" id="liq"></div>
+<div class="scroll"><table id="holerite"></table></div>
+<p class="mut" id="anual"></p>
+<button id="copiar">Copiar resumo</button> <span class="mut" id="copiado"></span>
+</section>
+</div>
+
+<div data-p="pj">
+<div class="warn" id="pjPR" hidden>Procuradores têm regras próprias de promoção (antiguidade, merecimento e vaga). Esta versão não projeta essa carreira.</div>
+<div id="pjBody">
+<section class="card">
+<h2>Premissas da projeção</h2>
+<div class="grid">
+<label class="est">Entrou na classe atual em<input type="date" id="cls" value="2026-08-01"></label>
+<label class="est">Última progressão em<input type="date" id="ult" value="2026-08-01"></label>
+<label>Pós-graduações ainda não usadas (projeto)<input type="number" id="pos" value="3" min="0" max="8"></label>
+<label>Terá a 1ª pós a partir de<input type="date" id="posd" value="2027-01-01"></label>
+<label>Cursos para progressão por qualificação (lei atual)<input type="number" id="qual" value="0" min="0" max="5"></label>
+<label>Publicação do projeto (suposição)<input type="date" id="pub" value="2027-01-01"></label>
+<label>Revisão geral anual a partir de 2028 (%)<input type="number" id="rev" value="0" min="0" step="0.1"></label>
+<label>Horizonte<select id="anos"><option>5</option><option>10</option><option selected>15</option><option>20</option><option>30</option></select></label>
+</div>
+<p class="mut" id="estNota"></p>
+</section>
+<section class="card">
+<h2>Vencimento ao longo do tempo</h2>
+<div class="legend"><span><i style="background:var(--s1)"></i>Lei atual</span><span><i style="background:var(--s2)"></i>Projeto, só cursos</span><span><i style="background:var(--s3)"></i>Projeto, com pós</span></div>
+<div id="graf"></div><div class="mut" id="tip">Toque no gráfico para ver os valores de cada data.</div>
+<div class="scroll"><table id="resumo"></table></div>
+<p class="mut">Só vencimento, com 13º e 1/3 de férias, antes dos descontos e sem aplicar o teto. Os cursos são considerados entregues em dia.</p>
+</section>
+<section class="card">
+<h2>Linha do tempo</h2>
+<label>Cenário<select id="cen"><option value="lei">Lei atual</option><option value="cur">Projeto, só cursos</option><option value="pos" selected>Projeto, com pós</option></select></label>
+<div class="scroll"><table id="linha"></table></div>
+</section>
+</div>
+</div>
+
+<div data-p="tb">
+<section class="card"><h2 id="tbt"></h2><div class="scroll"><table id="tab"></table></div><p class="mut">Base de maio/2026 (Lei 5.038), com os reajustes que você marcar. Os padrões são calculados com degraus de 5% e podem diferir da lei em centavos.</p></section>
+<section class="card"><h2>Cargos comissionados</h2><div class="scroll"><table id="tcea"></table></div></section>
+</div>
+
+<div data-p="rg">
+<section class="card">
+<h2>Lei atual</h2>
+<ul>
+<li>Estágio probatório de 3 anos. Aprovado, vai ao 1º padrão da 2ª classe.</li>
+<li>Progressão: 24 meses no padrão, 70% na avaliação, até 3 faltas injustificadas e sem punição.</li>
+<li>Promoção: 24 meses no último padrão da classe, com os requisitos de progressão.</li>
+<li>Progressão por qualificação: curso superior, pós, mestrado, doutorado ou 80h, com 24 meses na classe.</li>
+</ul>
+<h2>Projeto de Lei 306/2026 (ainda não é lei)</h2>
+<ul>
+<li>Progressão: 24 meses no padrão, curso de 80h e avaliação.</li>
+<li>Promoção por escolaridade: 5 anos na classe e uma pós, a partir de qualquer padrão.</li>
+<li>Promoção por capacitação: último padrão, 24 meses na classe e até 2 cursos somando 120h.</li>
+<li>Efeito financeiro no 1º dia útil do mês seguinte ao protocolo.</li>
+<li>Analista, Técnico e Policial II em A-1: padrão 2 na publicação, 4 em 06/2027 e 6 em 09/2027.</li>
+</ul>
+<h2>Suposições deste simulador</h2>
+<ul>
+<li>A progressão não zera os 5 anos na classe, e o tempo já cumprido conta.</li>
+<li>No projeto, a capacitação pode sair logo ao chegar ao último padrão, se já houver 24 meses na classe.</li>
+<li>No projeto, o enquadramento do fim do estágio continua valendo.</li>
+<li>Na lei atual, a progressão por qualificação corre em paralelo à progressão por tempo e o efeito é imediato.</li>
+<li>Protocolo feito no dia em que os requisitos se completam. Feriados não são considerados.</li>
+<li>Data-base 2027 de 5% em maio/2027 e data-base Covid de 10% na data informada, ambas multiplicando o vencimento, uma sobre a outra. Não conferi esses dois percentuais em lei.</li>
+<li>Insalubridade sobre o vencimento inicial do cargo, com IR e sem previdência.</li>
+<li>Previdência de 14% sobre o vencimento efetivo. IRRF pelas regras de 2026.</li>
+</ul>
+<p class="mut">Fontes: <a href="https://www.al.to.leg.br/arquivo/67522">Lei 4.208 consolidada</a> · <a href="https://www.al.to.leg.br/arquivos/lei_5038-2026_80704.PDF">Lei 5.038/2026</a> · <a href="https://www.al.to.leg.br/arquivos/diario-oficial_4400_83250.PDF">Projeto 306/2026</a></p>
+</section>
+</div>
+</main>
+<script id="calc">
+const BASE={AL:6380.99,TL:4318.92,P2:4318.92,P1:2784.01,AG:2784.01};
+const PROC=[40271.55,42391.10,44622.20,46970.75];
+const CEA={lei:{"1":22989.39,"2":14368.38,"3":12213.12,"4":8621.02,"5":5747.34},pl:{"1":35213.40,"1A":22989.39,"2":14368.38,"3":12213.12,"4":8621.02,"5":5747.34}};
+const r2=v=>Math.round(v*100)/100;
+const maxP=c=>c==="AL"?48:54;
+const classe=n=>"ABCDEFGHI"[Math.floor((n-1)/6)];
+const D=s=>new Date(s+"T00:00:00Z");
+const addM=(d,m)=>{const x=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+m,1));const u=new Date(Date.UTC(x.getUTCFullYear(),x.getUTCMonth()+1,0)).getUTCDate();x.setUTCDate(Math.min(d.getUTCDate(),u));return x};
+const efeito=d=>{const x=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1));while(x.getUTCDay()%6===0)x.setUTCDate(x.getUTCDate()+1);return x};
+const maxD=(...a)=>new Date(Math.max(...a));
+/* sem data: aplica os reajustes marcados; com data: só a partir da vigência */
+function fator(i,date){let f=1;if(i.db&&(!date||date>=D("2027-05-01")))f*=1+i.dbp/100;if(i.cov&&(!date||date>=D(i.covd)))f*=1+i.covp/100;return f}
+function venc(c,n,date,i){const rev=i&&i.rev;let k=0;if(date&&rev)for(let y=2028;Date.UTC(y,4,1)<=date;y++)k++;return r2((c==="PR"?PROC[n-1]:BASE[c]*Math.pow(1.05,n-1))*(i?fator(i,date):1)*Math.pow(1+(rev||0)/100,k))}
+function irrf(trib,ded){const b=Math.max(0,trib-Math.max(ded,607.20));let t=b<=2428.80?0:b<=2826.65?b*.075-182.16:b<=3751.05?b*.15-394.16:b<=4664.68?b*.225-675.49:b*.275-908.73;
+ const red=trib<=5000?312.89:trib<=7350?978.62-.133145*trib:0;return r2(Math.max(0,r2(t)-r2(Math.max(0,red))))}
+function holerite(i){
+ const v=venc(i.cargo,i.padrao,null,i), com=CEA[i.regra][i.cea]||0, full=com&&i.modo==="full";
+ const prov=[[full?"Remuneração CEA-"+i.cea:(i.cargo==="PR"?"Subsídio":"Vencimento"),full?com:v]];
+ if(com&&!full)prov.push(["Adicional de 70% do CEA-"+i.cea+" (sem IR e previdência)",r2(com*.7)]);
+ if(com&&i.prodc&&i.regra==="pl"&&["1","1A","2"].includes(i.cea))prov.push(["Produtividade do CEA, 10% (projeto)",r2(com*.1)]);
+ if(i.aux)prov.push(["Auxílio-alimentação",i.aux]);
+ if(i.prod&&i.cargo!=="PR")prov.push(["Produtividade II ("+i.prodp+"%)",r2(v*i.prodp/100)]);
+ const ins=i.insal?r2(venc(i.cargo,1,null,i)*i.insal/100):0;
+ if(ins)prov.push(["Insalubridade ("+i.insal+"% do inicial)",ins]);
+ const trib=r2((full?com:v)+ins), abate=r2(Math.max(0,trib-i.teto));
+ const basePrev=Math.min(v,i.prevtipo==="novo"?8475.55:i.teto);
+ const prev=Math.floor(basePrev*14+1e-6)/100, ir=irrf(trib-abate,prev+i.dep*189.59);
+ const desc=[["Abate-teto",abate],["Previdência (14%)",prev],["IRRF",ir],["Sindilegis",i.sind?r2(v*.005):0],["Asleto",i.asl?r2(v*.0075):0],["Plansaúde mensalidade",Math.floor(v*i.plano+1e-6)/100],["Plansaúde dependente indireto",i.pd],["Plansaúde coparticipação",i.pc],["Consignados",i.cons],["Outros descontos",i.outros]].filter(x=>x[1]>0);
+ const s=a=>r2(a.reduce((t,x)=>t+x[1],0));
+ return {prov,desc,bruto:s(prov),total:s(desc),liquido:r2(s(prov)-s(desc)),trib,prev,ir}}
+/* cen: lei | cur | pos */
+function simular(cen,i,hoje){
+ const max=maxP(i.cargo), fim=addM(hoje,i.anos*12), estavel=addM(D(i.posse),36), ev=[];
+ let n=i.padrao, cls=D(i.cls), ult=D(i.ult), t=hoje, pos=cen==="pos"?i.pos:0, q=cen==="lei"?i.qual:0, ultQ=null;
+ const add=(date,tipo,novo)=>{n=novo;ev.push({date,tipo,n})};
+ const reenq=cen!=="lei"&&n===1&&["AL","TL","P2"].includes(i.cargo);
+ if(reenq)for(const [d,p] of [[D(i.pub),2],[D("2027-06-01"),4],[D("2027-09-01"),6]]){const dd=maxD(d,D(i.pub));if(p>n&&dd<=fim&&(estavel<=hoje||dd<estavel))add(dd,"Reenquadramento",p)}
+ if(estavel>hoje){
+  if(estavel>fim)return ev;
+  if(n<7)add(estavel,"Fim do estágio probatório",7);
+  cls=ult=t=estavel;
+ }
+ for(let k=0;k<80&&n<max;k++){
+  const ultimo=Math.ceil(n/6)*6, temProx=ultimo<max, c=[];
+  if(cen==="lei"){
+   c.push({d:addM(ult,24),tipo:n===ultimo?"Promoção":"Progressão"});
+   if(q>0)c.push({d:maxD(addM(cls,24),ultQ?addM(ultQ,24):0),tipo:"Qualificação"});
+  }else{
+   if(temProx&&pos>0)c.push({d:maxD(addM(cls,60),D(i.posd)),tipo:"Promoção (pós)",prio:0});
+   if(temProx&&n===ultimo)c.push({d:maxD(addM(cls,24),ult),tipo:"Promoção (cursos)",prio:1});
+   if(n<ultimo)c.push({d:addM(ult,24),tipo:"Progressão",prio:2});
+  }
+  if(!c.length)break;
+  c.forEach(x=>x.d=maxD(x.d,t));
+  c.sort((a,b)=>a.d-b.d||a.prio-b.prio);
+  const x=c[0], ef=cen==="lei"?x.d:efeito(x.d);
+  if(ef>fim)break;
+  const novo=x.tipo.startsWith("Promoção (")?ultimo+1:n+1, mudou=classe(novo)!==classe(n);
+  add(ef,x.tipo,novo); t=ef;
+  if(x.tipo==="Qualificação"){q--;ultQ=x.d}else ult=ef;
+  if(mudou)cls=ef;
+  if(x.tipo==="Promoção (pós)")pos--;
+ }
+ return ev}
+function serie(cen,i,hoje){const ev=simular(cen,i,hoje),out=[];let n=i.padrao,j=0,total=0;
+ for(let m=0;m<i.anos*12;m++){const d=new Date(Date.UTC(hoje.getUTCFullYear(),hoje.getUTCMonth()+1+m,1));while(j<ev.length&&ev[j].date<=d)n=ev[j++].n;const v=venc(i.cargo,n,d,i);out.push({d,n,v});total+=v*(13+1/3)/12}
+ return {ev,pts:out,total}}
+if(typeof module!=="undefined")module.exports={holerite,simular,serie,venc,D};
+</script>
+<script>
+const $=id=>document.getElementById(id), brl=v=>v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"}), dt=d=>d.toLocaleDateString("pt-BR",{timeZone:"UTC"});
+const rot=(c,n)=>c==="PR"?"Nível "+["I","II","III","IV"][n-1]:classe(n)+"-"+n;
+const campos=[...document.querySelectorAll("input,select")];
+let aba="cc";
+function padroes(){const c=$("cargo").value,m=c==="PR"?4:maxP(c),a=+$("padrao").value||1;$("padrao").innerHTML=Array.from({length:m},(_,k)=>`<option value="${k+1}">${rot(c,k+1)}</option>`).join("");$("padrao").value=Math.min(a,m)}
+function ler(){const i={};for(const e of campos)i[e.id]=e.type==="checkbox"?e.checked:e.type==="number"?Math.max(0,+e.value||0):e.value;i.padrao=+i.padrao;i.aux=+i.aux;i.plano=+i.plano;i.insal=+i.insal;if(i.temcea!=="sim")i.cea="";i.anos=+i.anos;for(const k of["posse","cls","ult","posd","pub","covd"])if(!i[k])i[k]=$(k).defaultValue;return i}
+const estado=()=>({ver:2,aba,v:Object.fromEntries(campos.map(e=>[e.id,e.type==="checkbox"?e.checked:e.value]))});
+function aplicar(s){if(!s||!s.v||s.ver!==2)return;aba=s.aba||aba;$("cargo").value=s.v.cargo||"AL";padroes();for(const e of campos)if(e.id in s.v){if(e.type==="checkbox")e.checked=s.v[e.id];else e.value=s.v[e.id]}}
+const linhas=a=>a.map(r=>"<tr>"+r.map(c=>`<td>${c}</td>`).join("")+"</tr>").join("");
+const cab=a=>"<tr>"+a.map(c=>`<th>${c}</th>`).join("")+"</tr>";
+let ult;
+function desenhar(){
+ const i=ler(), hoje=D(new Date().toISOString().slice(0,10));
+ if(i.regra==="lei"&&$("cea").value==="1A"){$("cea").value="1";if(i.cea)i.cea="1"}
+ $("ceaCampos").hidden=i.temcea!=="sim";
+ $("lprodc").hidden=!(i.regra==="pl"&&["1","1A","2"].includes(i.cea));
+ $("cea").querySelector('[value="1A"]').disabled=i.regra==="lei";
+ $("lpad").textContent=i.cargo==="PR"?"Nível atual":"Classe e padrão atual";
+ $("lmodo").hidden=!i.cea;
+ $("ceaNota").textContent=i.cea?`Remuneração do CEA-${i.cea}: ${brl(CEA[i.regra][i.cea])}.`+(i.prod&&i.modo==="opt"?" Não confirmado se a produtividade II se acumula com o cargo; marque-a só se acumular.":""):(i.regra==="lei"?"O CEA-1A só existe no projeto.":"");
+ document.querySelectorAll("[data-p]").forEach(e=>e.hidden=e.dataset.p!==aba);
+ $("perfil").hidden=aba==="rg";
+ document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===aba));
+ const base=venc(i.cargo,i.padrao), aj=venc(i.cargo,i.padrao,null,i);
+ $("ajNota").textContent=aj!==base?`Vencimento hoje: ${brl(base)}. Com os reajustes marcados: ${brl(aj)}. O contracheque e as tabelas já usam o valor reajustado.`:"Sem reajustes: valores vigentes hoje.";
+ const h=holerite(i);ult={i,h};
+ $("liq").textContent=brl(h.liquido);
+ $("holerite").innerHTML=cab(["Proventos",""])+linhas(h.prov.map(x=>[x[0],brl(x[1])]))+cab(["Descontos",""])+linhas(h.desc.map(x=>[x[0],brl(x[1])]))+linhas([["<b>Total de proventos</b>",brl(h.bruto)],["<b>Total de descontos</b>",brl(h.total)],["<b>Líquido</b>","<b>"+brl(h.liquido)+"</b>"]]);
+ $("anual").textContent=`Por ano, além dos 12 meses: 13º de ${brl(h.trib)} brutos (cerca de ${brl(h.trib-h.prev-irrf(h.trib,h.prev+i.dep*189.59))} líquidos) e 1/3 de férias de ${brl(h.trib/3)} brutos.`;
+ const pr=i.cargo==="PR";$("pjPR").hidden=!pr;$("pjBody").hidden=pr;
+ if(!pr)projetar(i,hoje);
+ tabelas(i);
+ try{localStorage.setItem("aleto-sim",JSON.stringify(estado()))}catch(e){}
+}
+function projetar(i,hoje){
+ const est=addM(D(i.posse),36)>hoje;
+ document.querySelectorAll(".est").forEach(e=>e.hidden=est);
+ $("estNota").textContent=est?`Em estágio probatório até ${dt(addM(D(i.posse),36))}. A contagem de classe e padrão começa nessa data.`:"";
+ const S=["lei","cur","pos"].map(c=>serie(c,i,hoje)), cor=["--s1","--s2","--s3"];
+ const W=Math.max(320,Math.min(940,$("graf").clientWidth||700)),H=260,L=52,B=22,all=S.flatMap(s=>s.pts.map(p=>p.v)),lo=Math.min(...all)*.95,hi=Math.max(...all)*1.03,N=i.anos*12;
+ const X=m=>L+(W-L-8)*m/(N-1),Y=v=>8+(H-B-8)*(1-(v-lo)/(hi-lo));
+ let g="";for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;g+=`<line x1="${L}" x2="${W-8}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${(v/1000).toFixed(1).replace(".",",")} mil</text>`}
+ const passo=i.anos>15?5:i.anos>5?2:1;for(let a=0;a<i.anos;a+=passo)g+=`<text x="${X(a*12)}" y="${H-6}">${S[0].pts[a*12].d.getUTCFullYear()}</text>`;
+ S.forEach((s,k)=>g+=`<path fill="none" stroke="var(${cor[k]})" stroke-width="2" d="${s.pts.map((p,m)=>m?`H${X(m)}V${Y(p.v)}`:`M${X(0)} ${Y(p.v)}`).join("")}"/>`);
+ $("graf").innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Vencimento projetado nos três cenários">${g}<line id="cur" y1="8" y2="${H-B}" stroke="var(--mut)" visibility="hidden"/></svg>`;
+ const sv=$("graf").firstChild;sv.onpointermove=sv.onpointerdown=e=>{const r=sv.getBoundingClientRect(),m=Math.max(0,Math.min(N-1,Math.round(((e.clientX-r.left)*W/r.width-L)/(W-L-8)*(N-1))));const c=$("cur");c.setAttribute("x1",X(m));c.setAttribute("x2",X(m));c.setAttribute("visibility","visible");$("tip").textContent=S[0].pts[m].d.toLocaleDateString("pt-BR",{timeZone:"UTC",month:"2-digit",year:"numeric"})+" · "+["Lei atual","Só cursos","Com pós"].map((t,k)=>`${t}: ${rot(i.cargo,S[k].pts[m].n)} ${brl(S[k].pts[m].v)}`).join(" · ")};
+ $("resumo").innerHTML=cab(["Cenário","Ao fim","Vencimento",`Soma em ${i.anos} anos`,"Contra a lei atual"])+linhas(["Lei atual","Projeto, só cursos","Projeto, com pós"].map((t,k)=>{const p=S[k].pts.at(-1),d=S[k].total-S[0].total;return[t,rot(i.cargo,p.n),brl(p.v),brl(S[k].total),k?(d>=0?"+ ":"− ")+brl(Math.abs(d)):"—"]}));
+ const s=S[["lei","cur","pos"].indexOf(i.cen)];
+ $("linha").innerHTML=cab(["Evento","Efeito em","Padrão","Vencimento"])+(s.ev.length?linhas(s.ev.map(e=>[e.tipo,dt(e.date),rot(i.cargo,e.n),brl(venc(i.cargo,e.n,e.date,i))])):linhas([["Nenhuma mudança no período","","",""]]));
+}
+function tabelas(i){
+ const c=i.cargo;$("tbt").textContent="Vencimentos: "+$("cargo").selectedOptions[0].text;
+ let h;if(c==="PR")h=cab(["Nível","Subsídio"])+linhas(PROC.map((v,k)=>[rot(c,k+1),brl(venc(c,k+1,null,i))]));
+ else{h=cab(["Classe",...[1,2,3,4,5,6].map(k=>k+"º padrão")]);for(let a=1;a<=maxP(c);a+=6)h+=`<tr><td>${classe(a)}</td>`+[0,1,2,3,4,5].map(k=>`<td class="${a+k===i.padrao?"me":""}">${brl(venc(c,a+k,null,i))}</td>`).join("")+"</tr>"}
+ $("tab").innerHTML=h;
+ $("tcea").innerHTML=cab(["Símbolo","Lei atual","Projeto 306"])+linhas(["1","1A","2","3","4","5"].map(k=>["CEA-"+k,CEA.lei[k]?brl(CEA.lei[k]):"—",brl(CEA.pl[k])]));
+}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{aba=b.dataset.t;desenhar()});
+document.addEventListener("input",e=>{if(e.target.id==="cargo")padroes();desenhar()});
+$("copiar").onclick=()=>{const {i,h}=ult;const t=["*Simulação (não oficial) – "+$("cargo").selectedOptions[0].text+" "+rot(i.cargo,i.padrao)+"*",...h.prov.map(x=>x[0]+": "+brl(x[1])),...h.desc.map(x=>"(-) "+x[0]+": "+brl(x[1])),"*Líquido: "+brl(h.liquido)+"*"].join("\n");
+ const nao=()=>$("copiado").textContent="Não foi possível copiar neste navegador.";try{navigator.clipboard.writeText(t).then(()=>$("copiado").textContent="Copiado.",nao)}catch(e){nao()}};
+function iniciar(s){padroes();if(!s){try{s=JSON.parse(localStorage.getItem("aleto-sim"))}catch(e){}}aplicar(s);desenhar()}
+window.claude?.hot?.snapshot(estado);
+window.claude?.hot?.ready?window.claude.hot.ready(iniciar):iniciar(window.claude?.hot?.data);
+</script>
+</body>
+</html>
